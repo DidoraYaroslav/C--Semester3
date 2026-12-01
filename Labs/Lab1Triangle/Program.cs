@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 
 class Program
@@ -13,20 +13,26 @@ class Program
             return;
         }
 
-        if (!AreSidesPositive(a, b, c))
+        if (a <= 0 || b <= 0 || c <= 0)
         {
             Console.WriteLine("All sides must be positive.");
             return;
         }
 
-        if (!CanFormTriangle(a, b, c))
+        Triangle? triangle = Triangle.Create(a, b, c);
+        if (triangle is null)
         {
             Console.WriteLine("These sides cannot form a triangle.");
             return;
         }
 
-        double perimeter = CalculatePerimeter(a, b, c);
-        double area = CalculateArea(a, b, c);
+        PrintResult(triangle);
+    }
+
+    static void PrintResult(Triangle triangle)
+    {
+        double perimeter = triangle.CalculatePerimeter();
+        double area = triangle.CalculateArea();
 
         if (!double.IsFinite(perimeter) || !double.IsFinite(area) || area <= 0)
         {
@@ -36,7 +42,7 @@ class Program
 
         Console.WriteLine($"Perimeter: {perimeter:G10}");
         Console.WriteLine($"Area: {area:G10}");
-        Console.WriteLine($"Triangle type: {GetTriangleType(a, b, c)}");
+        Console.WriteLine($"Triangle type: {triangle.GetTriangleType()}");
     }
 
     static bool TryReadSide(string name, out double side)
@@ -47,62 +53,111 @@ class Program
         return double.TryParse(input, NumberStyles.Float, CultureInfo.InvariantCulture, out side)
             && double.IsFinite(side);
     }
+}
 
-    static bool AreSidesPositive(double a, double b, double c)
+internal abstract class Triangle
+{
+    private readonly double shortest;
+    private readonly double middle;
+    private readonly double longest;
+
+    protected Triangle(double shortest, double middle, double longest)
     {
-        return a > 0 && b > 0 && c > 0;
+        this.shortest = shortest;
+        this.middle = middle;
+        this.longest = longest;
     }
 
-    static bool CanFormTriangle(double a, double b, double c)
+    public static Triangle? Create(double a, double b, double c)
     {
-        return a + b > c && a + c > b && b + c > a;
-    }
+        double[] sides = { a, b, c };
+        Array.Sort(sides);
+        double shortest = sides[0];
+        double middle = sides[1];
+        double longest = sides[2];
 
-    static double CalculatePerimeter(double a, double b, double c)
-    {
-        return a + b + c;
-    }
-
-    static double CalculateArea(double a, double b, double c)
-    {
-        double p = CalculatePerimeter(a, b, c) / 2;
-        return Math.Sqrt(p * (p - a) * (p - b) * (p - c));
-    }
-
-    static string GetTriangleType(double a, double b, double c)
-    {
-        if (a == b && b == c)
+        if (!double.IsFinite(shortest) || !double.IsFinite(longest) ||
+            shortest <= longest - middle)
         {
-            return "Equilateral";
+            return null;
         }
 
-        bool isIsosceles = a == b || a == c || b == c;
-
-        if (IsRightTriangle(a, b, c))
+        if (shortest == longest)
         {
-            return isIsosceles ? "Right and isosceles" : "Right";
+            return new EquilateralTriangle(shortest);
         }
 
-        return isIsosceles ? "Isosceles" : "Scalene";
+        if (shortest == middle || middle == longest)
+        {
+            return new IsoscelesTriangle(shortest, middle, longest);
+        }
+
+        return new ScaleneTriangle(shortest, middle, longest);
     }
 
-    static bool IsRightTriangle(double a, double b, double c)
+    public double CalculatePerimeter()
     {
-        // Move the longest side into c.
-        if (a > c)
+        return shortest + middle + longest;
+    }
+
+    public double CalculateArea()
+    {
+        double difference = longest - middle;
+        double firstPair = Math.Sqrt(longest + (middle + shortest)) * Math.Sqrt(shortest - difference);
+        double secondPair = Math.Sqrt(longest + (middle - shortest)) * Math.Sqrt(shortest + difference);
+        return (firstPair / 4) * secondPair;
+    }
+
+    protected bool IsRightTriangle()
+    {
+        if (middle == longest)
         {
-            (a, c) = (c, a);
+            return false;
         }
 
-        if (b > c)
-        {
-            (b, c) = (c, b);
-        }
+        double legRatio = shortest / longest;
+        double expectedRatio = Math.Sqrt(((longest - middle) / longest) * (1 + middle / longest));
+        const double relativeTolerance = 1e-10;
+        return Math.Abs(legRatio - expectedRatio) <= relativeTolerance * expectedRatio;
+    }
 
-        double ratioA = a / c;
-        double ratioB = b / c;
-        double sumOfSquares = ratioA * ratioA + ratioB * ratioB;
+    public abstract string GetTriangleType();
+}
 
-        return Math.Abs(sumOfSquares - 1) < 1e-10;
+internal sealed class EquilateralTriangle : Triangle
+{
+    internal EquilateralTriangle(double side) : base(side, side, side)
+    {
+    }
+
+    public override string GetTriangleType()
+    {
+        return "Equilateral";
+    }
+}
+
+internal sealed class IsoscelesTriangle : Triangle
+{
+    internal IsoscelesTriangle(double shortest, double middle, double longest)
+        : base(shortest, middle, longest)
+    {
+    }
+
+    public override string GetTriangleType()
+    {
+        return IsRightTriangle() ? "Right and isosceles" : "Isosceles";
+    }
+}
+
+internal sealed class ScaleneTriangle : Triangle
+{
+    internal ScaleneTriangle(double shortest, double middle, double longest)
+        : base(shortest, middle, longest)
+    {
+    }
+
+    public override string GetTriangleType()
+    {
+        return IsRightTriangle() ? "Right" : "Scalene";
     }
 }
