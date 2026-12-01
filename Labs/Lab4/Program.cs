@@ -34,27 +34,17 @@ internal class Program
     }
 }
 
-internal abstract class LibraryRecord
+internal class Book
 {
     public int Id { get; }
-
-    protected LibraryRecord(int id)
-    {
-        Id = id;
-    }
-
-    public abstract string GetDescription();
-}
-
-internal class Book : LibraryRecord
-{
     public string Title { get; }
     public string Author { get; }
     public Reader? Borrower { get; private set; }
     public bool IsAvailable => Borrower is null;
 
-    public Book(int id, string title, string author) : base(id)
+    public Book(int id, string title, string author)
     {
+        Id = id;
         Title = title;
         Author = author;
     }
@@ -77,25 +67,22 @@ internal class Book : LibraryRecord
         return true;
     }
 
-    public override string GetDescription()
+    public string GetDescription()
     {
         string status = Borrower is null ? "available" : $"borrowed by {Borrower.Name}";
         return $"Book #{Id}: {Title} by {Author} ({status})";
     }
 }
 
-internal class Reader : LibraryRecord
+internal class Reader
 {
+    public int Id { get; }
     public string Name { get; }
 
-    public Reader(int id, string name) : base(id)
+    public Reader(int id, string name)
     {
+        Id = id;
         Name = name;
-    }
-
-    public override string GetDescription()
-    {
-        return $"Reader #{Id}: {Name}";
     }
 }
 
@@ -155,7 +142,7 @@ internal class Library
             if (available.HasValue && book.IsAvailable != available.Value)
                 continue;
 
-            PrintRecord(book);
+            Console.WriteLine($"  {book.GetDescription()}");
             found = true;
         }
         if (!found)
@@ -167,7 +154,7 @@ internal class Library
         Console.WriteLine("\nReaders and their books");
         foreach (Reader reader in readers.Values)
         {
-            PrintRecord(reader);
+            Console.WriteLine($"  Reader #{reader.Id}: {reader.Name}");
             bool hasBooks = false;
             foreach (Book book in books.Values)
             {
@@ -182,8 +169,4 @@ internal class Library
         }
     }
 
-    private static void PrintRecord(LibraryRecord record)
-    {
-        Console.WriteLine($"  {record.GetDescription()}");
-    }
 }
