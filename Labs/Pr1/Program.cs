@@ -1,4 +1,4 @@
-﻿namespace Lab2
+﻿namespace Pr1
 {
     internal class Program
     {
